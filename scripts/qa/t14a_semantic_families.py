@@ -9,6 +9,7 @@ import json
 from collections import Counter
 
 from app.services.domain_mutation import MUTATION_AUTHORITY_POLICIES
+from scripts.qa.t14a_current_review import load_current_inventory_review, source_pin
 from scripts.qa.t14a_mutation_inventory import ROOT
 
 REVIEW_FILE = ROOT / "docs/remediation/calculation-lineage/T14A_semantic_family_review.json"
@@ -101,6 +102,16 @@ def load_review():
             raise ValueError(f"Current review cannot replace historical {kind}: {sorted(overlap)}")
         review[kind].update(current[kind])
     review["current_source_pins"] = current["source_pins"]
+    overlay = load_current_inventory_review()
+    for kind in ("writer_families", "entry_families", "sink_reviews"):
+        if review[kind].keys() & overlay[kind].keys():
+            raise ValueError(f"R02 cannot replace an existing {kind} review")
+        review[kind].update(overlay[kind])
+    for site, sink in overlay["sink_reviews"].items():
+        if sink["family_id"] not in overlay["writer_families"]:
+            # Add the new boundary without rewriting the retained family artifact.
+            review["writer_families"][sink["family_id"]]["member_sites"].append(site)
+    review["reconciliation_source_pins"] = overlay["source_pins"]
     return review
 
 
@@ -322,6 +333,10 @@ def normalize(inventory, review=None):
         "missing_handler_assignments": missing_handlers,
         "missing_http_assignments": missing_http,
         "stale_source_reviews": stale,
+        "stale_reconciliation_source_reviews": sorted(
+            path for path, expected in review.get("reconciliation_source_pins", {}).items()
+            if not (ROOT / path).is_file() or source_pin(ROOT / path) != expected
+        ),
         "unknown_persistence_mechanisms": inventory["unknown_writers"],
     }
     counts = Counter(f["status"] for f in families.values())

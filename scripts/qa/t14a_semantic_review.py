@@ -853,3 +853,21 @@ tables(
     "T14D",
     "Durable dependency rows bind a pipeline to its exact CERI or SEC prerequisite job and govern continuation, failure and reconciliation without a global or latest-job fallback.",
 )
+
+# T14 R02. Own only the new append-only ledgers, with no caller-adoption claim.
+tables(
+    "ceri_sec_scope_evidence",
+    "CERI_SOURCE",
+    "app/services/ceri/sec/scope_evidence.py:_append",
+    "DOMAIN_SUPPORTING_STATE",
+    "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+    "Caller-owned transaction appends fingerprinted OPEN, selected-scope and filing events under the exact generation lock. 0097 rejects UPDATE, DELETE and TRUNCATE; the native scope-evidence integration tests exercise freeze, replay and mutation rejection.",
+)
+tables(
+    "ib_bar_admission_receipts",
+    "PRICE",
+    "app/services/ib_bar_admission_service.py:seal_bar_admission",
+    "DOMAIN_SUPPORTING_STATE",
+    "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+    "Caller savepoint binds the fetch item, plan and scope to exact locked cache versions. 0095 rejects UPDATE and DELETE; the native receipt tests verify partial acceptance, immutability and atomic cache rollback.",
+)
