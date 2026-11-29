@@ -41,3 +41,6 @@ docs/testing/golden-provenance/a05b-r8/** -text
 # Preserve the independently authored forward-quality candidate review bytes.
 /docs/verification/forward-quality-v22/release/golden-v6/** -text
 /docs/verification/forward-quality-v22/release/golden-v7/** -text
+
+# Preserve the recovered T14 R01 writer review evidence bytes.
+/docs/remediation/calculation-lineage/T14_R01_current_writer_review.json -text whitespace=cr-at-eol

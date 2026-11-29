@@ -1,0 +1,219 @@
+{
+  "review_version": "T14-R01-current-writer-ownership-v1",
+  "historical_review": "T14D_semantic_family_review.json",
+  "review_scope": "Exact three missed model-bound audit writers, independent MSI capture and its refresh admission callers. No historical source pin or financial implementation is refreshed.",
+  "writer_families": {
+    "WF_T14_R01_MSI_CAPTURE": {
+      "writer_family_id": "WF_T14_R01_MSI_CAPTURE",
+      "owner": "app/services/market_sector_intelligence_rotation_repository.py:MarketSectorRotationRepository.capture",
+      "member_sites": [
+        "app/services/market_sector_intelligence_rotation_repository.py:MarketSectorRotationRepository.capture"
+      ],
+      "tables": [
+        "market_sector_rotation_snapshots",
+        "market_sector_rotation_rows"
+      ],
+      "domains": [
+        "SECTOR"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "status": "SUPPORTED_DISTINCT_WRITER",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+      "semantic_review_complete": true,
+      "authority": "Typed MarketSectorCaptureAuthority requires NORMAL_ONLY runtime capability, explicit CLI role and exact operation; fresh session; transaction/evidence insert seal. No legacy SectorRotation/pipeline authority is inherited.",
+      "proof": "Repository revalidates complete current cohort and financial input material before db.begin; seals exact snapshot/row digests; atomic header plus eleven rows; immutable model/DB guards; natural-key duplicate returns unchanged or conflict after race rollback. Web reads are select-only.",
+      "positive_tests": [
+        "tests/test_market_sector_intelligence_rotation_storage.py::test_complete_capture_is_atomic_and_exact_retry_has_no_dml",
+        "tests/integration/test_market_sector_intelligence_rotation_postgresql.py::test_full_postgresql_upgrade_capture_concurrency_and_immutability"
+      ],
+      "negative_tests": [
+        "tests/test_market_sector_intelligence_rotation_storage.py::test_capture_authority_and_material_cannot_be_bypassed",
+        "tests/test_market_sector_intelligence_rotation_storage.py::test_injected_row_failure_rolls_back_header_and_every_row"
+      ]
+    },
+    "WF_T14_R01_ELIGIBILITY_AUDIT": {
+      "writer_family_id": "WF_T14_R01_ELIGIBILITY_AUDIT",
+      "owner": "app/services/consumer_eligibility_ledger.py:persist_consumer_decision",
+      "member_sites": [
+        "app/services/consumer_eligibility_ledger.py:persist_consumer_decision",
+        "app/services/consumer_eligibility_ledger.py:persist_winner_acquisition_decision",
+        "app/services/consumer_eligibility_ledger.py:persist_shadow_evaluation"
+      ],
+      "tables": [
+        "consumer_eligibility_decisions",
+        "winner_acquisition_decisions",
+        "eligibility_shadow_evaluations"
+      ],
+      "domains": [
+        "FUNDAMENTAL",
+        "WINNER_PREDICTION"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "status": "DOMAIN_SUPPORTING_STATE",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+      "semantic_review_complete": true,
+      "authority": "Decision/cutoff/source/policy identity and fingerprint are retained as append-only audit in the existing caller transaction. These helpers do not calculate scores, create predictions or grant source eligibility; shadow cannot be authoritative. Caller fence/permission remains at the native calculation/admission boundary.",
+      "proof": "Exact three concrete model= arguments feed _insert_once, which uses PostgreSQL insert-on-conflict and immutable fingerprints without commit or transaction creation. Fundamental caller requires attached ORM row and permission/evidence binding; Winner caller records inside capture. ORM plus DB update/delete guards protect history.",
+      "positive_tests": [
+        "tests/integration/test_msi_operational_compatibility_postgresql.py::test_complete_chain_preserves_ledger_data_and_recovers_transactional_failure",
+        "tests/integration/test_operational_admission_postgresql.py::test_run37_admission_loading_contract_and_mode_matrix_on_fresh_postgresql_sessions"
+      ],
+      "negative_tests": [
+        "tests/integration/test_msi_operational_compatibility_postgresql.py::test_complete_chain_preserves_ledger_data_and_recovers_transactional_failure",
+        "tests/integration/test_operational_admission_postgresql.py::test_run37_admission_loading_contract_and_mode_matrix_on_fresh_postgresql_sessions"
+      ]
+    }
+  },
+  "entry_families": {
+    "EF_T14_R01_MSI_CAPTURE": {
+      "entry_point_family_id": "EF_T14_R01_MSI_CAPTURE",
+      "entrypoints": [
+        "app/services/market_sector_intelligence_rotation_repository.py:MarketSectorRotationRepository.capture",
+        "scripts/market_sector_intelligence_capture.py:main"
+      ],
+      "kind": "CLI",
+      "domains": [
+        "SECTOR"
+      ],
+      "writer_families": [
+        "WF_T14_R01_MSI_CAPTURE"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "reachability": "Explicit --dry-run/--capture CLI; role/capability resolved before DB/price work. Preview read session closes before a separate fresh repository-owned capture transaction. Direct capture requires the same typed CLI authority; no acquisition or job creation.",
+      "authority_proof": "Explicit --dry-run/--capture CLI; role/capability resolved before DB/price work. Preview read session closes before a separate fresh repository-owned capture transaction. Direct capture requires the same typed CLI authority; no acquisition or job creation.",
+      "discovery_status": "DISCOVERED",
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "proof_boundary": "Current foundation ownership only; does not rewrite or extend the historical 252-caller/220-family certificate."
+    },
+    "EF_T14_R01_ELIGIBILITY_AUDIT": {
+      "entry_point_family_id": "EF_T14_R01_ELIGIBILITY_AUDIT",
+      "entrypoints": [
+        "app/services/consumer_eligibility_ledger.py:persist_consumer_decision",
+        "app/services/consumer_eligibility_ledger.py:persist_winner_acquisition_decision",
+        "app/services/consumer_eligibility_ledger.py:persist_shadow_evaluation",
+        "app/services/contextual_consumer_eligibility.py:record_fundamental_admission"
+      ],
+      "kind": "SERVICE_PUBLIC",
+      "domains": [
+        "FUNDAMENTAL",
+        "WINNER_PREDICTION"
+      ],
+      "writer_families": [
+        "WF_T14_R01_ELIGIBILITY_AUDIT"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "reachability": "Three typed append-only audit APIs and attached-row Fundamental admission recorder; canonical decisions and fingerprints, no private commit or financial/publication authority. Native caller keeps transaction/fence and validates permission/evidence; append-only DB/ORM guards remain separate.",
+      "authority_proof": "Three typed append-only audit APIs and attached-row Fundamental admission recorder; canonical decisions and fingerprints, no private commit or financial/publication authority. Native caller keeps transaction/fence and validates permission/evidence; append-only DB/ORM guards remain separate.",
+      "discovery_status": "DISCOVERED",
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "proof_boundary": "Current foundation ownership only; does not rewrite or extend the historical 252-caller/220-family certificate."
+    },
+    "EF_T14_R01_ADMISSION_PROBE": {
+      "entry_point_family_id": "EF_T14_R01_ADMISSION_PROBE",
+      "entrypoints": [
+        "app/services/contextual_consumer_eligibility.py:certify_fundamental_admission_orm_contract"
+      ],
+      "kind": "SERVICE_PUBLIC",
+      "domains": [
+        "FUNDAMENTAL"
+      ],
+      "writer_families": [
+        "WF_T14_R01_ELIGIBILITY_AUDIT"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "reachability": "Real-Session deployment probe calls the same admission recorder on an unloaded representative row. The attempted audit is inside begin_nested with unconditional savepoint rollback, followed by unconditional verification-session rollback. Discovery retains the write path; this is rollback-only proof, not persistent financial authority.",
+      "authority_proof": "Real-Session deployment probe calls the same admission recorder on an unloaded representative row. The attempted audit is inside begin_nested with unconditional savepoint rollback, followed by unconditional verification-session rollback. Discovery retains the write path; this is rollback-only proof, not persistent financial authority.",
+      "discovery_status": "DISCOVERED",
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "proof_boundary": "Current foundation ownership only; does not rewrite or extend the historical 252-caller/220-family certificate."
+    },
+    "EF_T14_R01_MSI_REFRESH": {
+      "entry_point_family_id": "EF_T14_R01_MSI_REFRESH",
+      "entrypoints": [
+        "app/routers/market_sector_intelligence_routes.py:market_sector_refresh",
+        "app/services/market_sector_refresh_service.py:enqueue_sector_refresh"
+      ],
+      "kind": "HTTP",
+      "domains": [
+        "PRICE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_CONFIGURATION_DELIVERY",
+        "WF_IB_CONTRACT_IDENTITY",
+        "WF_PRICE_INGESTION",
+        "WF_PRICE_SERIES_VERSION",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_WINNER_MARKET_DATA_OBLIGATION"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "reachability": "NORMAL_ONLY local-admin/CSRF/same-origin HTTP operation; exact configured ETF cohort. PostgreSQL advisory transaction lock, activation-scoped active-job coalescing and rate/readiness preflight precede run/job writes. Route owns commit/rollback, existing submit_fetch_job/IB_FETCH owns configuration/fencing/cache. No MSI snapshot capture or financial recalculation is granted.",
+      "authority_proof": "NORMAL_ONLY local-admin/CSRF/same-origin HTTP operation; exact configured ETF cohort. PostgreSQL advisory transaction lock, activation-scoped active-job coalescing and rate/readiness preflight precede run/job writes. Route owns commit/rollback, existing submit_fetch_job/IB_FETCH owns configuration/fencing/cache. No MSI snapshot capture or financial recalculation is granted.",
+      "discovery_status": "DISCOVERED",
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "proof_boundary": "Current foundation ownership only; does not rewrite or extend the historical 252-caller/220-family certificate."
+    }
+  },
+  "sink_reviews": {
+    "app/services/market_sector_intelligence_rotation_repository.py:MarketSectorRotationRepository.capture": {
+      "family_id": "WF_T14_R01_MSI_CAPTURE",
+      "role": "CANONICAL_SEMANTIC_WRITER",
+      "proof": "Repository revalidates complete current cohort and financial input material before db.begin; seals exact snapshot/row digests; atomic header plus eleven rows; immutable model/DB guards; natural-key duplicate returns unchanged or conflict after race rollback. Web reads are select-only."
+    },
+    "app/services/consumer_eligibility_ledger.py:persist_consumer_decision": {
+      "family_id": "WF_T14_R01_ELIGIBILITY_AUDIT",
+      "role": "CANONICAL_SEMANTIC_WRITER",
+      "proof": "Exact three concrete model= arguments feed _insert_once, which uses PostgreSQL insert-on-conflict and immutable fingerprints without commit or transaction creation. Fundamental caller requires attached ORM row and permission/evidence binding; Winner caller records inside capture. ORM plus DB update/delete guards protect history."
+    },
+    "app/services/consumer_eligibility_ledger.py:persist_winner_acquisition_decision": {
+      "family_id": "WF_T14_R01_ELIGIBILITY_AUDIT",
+      "role": "SEMANTIC_WRITER_MEMBER",
+      "proof": "Exact three concrete model= arguments feed _insert_once, which uses PostgreSQL insert-on-conflict and immutable fingerprints without commit or transaction creation. Fundamental caller requires attached ORM row and permission/evidence binding; Winner caller records inside capture. ORM plus DB update/delete guards protect history."
+    },
+    "app/services/consumer_eligibility_ledger.py:persist_shadow_evaluation": {
+      "family_id": "WF_T14_R01_ELIGIBILITY_AUDIT",
+      "role": "SEMANTIC_WRITER_MEMBER",
+      "proof": "Exact three concrete model= arguments feed _insert_once, which uses PostgreSQL insert-on-conflict and immutable fingerprints without commit or transaction creation. Fundamental caller requires attached ORM row and permission/evidence binding; Winner caller records inside capture. ORM plus DB update/delete guards protect history."
+    }
+  },
+  "source_pins": {
+    "app/services/market_sector_intelligence_rotation_repository.py": "e1311eebf2a4f97408660e42555a0ad7a4f5ef530a7984218f930d95684ce5bc",
+    "app/services/market_sector_intelligence_capture_authority.py": "50efc950fc4a66b0842a0afa5238bce74ddd6bb1fb26b14e52336afb42996f92",
+    "app/services/market_sector_intelligence_rotation_service.py": "24caa7f82104794d68b43bbe95e3811b99a83b96d0571b4c99c1f4ef25df83b1",
+    "app/services/market_sector_intelligence_rotation_math.py": "7565012f81db7f8bf2c3cb0e618793a6ca1079fdb532485a5cb04aa8dd3ca23d",
+    "app/models/market_sector_intelligence_tables.py": "f7ad69bebd70a95d20a028ef29d269d3c7654d59418f64ccf50163ea982a8579",
+    "scripts/market_sector_intelligence_capture.py": "b488773ba03f07812d547657de7cc688c28c4212005f44fadd5f3109d893d39f",
+    "app/services/consumer_eligibility_ledger.py": "b3653c8712f5d1fb64d6bac3ca253dfcf33fb6d2a3843332b6808690d214473b",
+    "app/models/tables.py": "1ead2ff2e17956787c4648585607508bc559f01914d1bb75d52c701b5e7231a1",
+    "alembic/versions/20261013_0092_phase2_eligibility_ledgers.py": "654386da1df3fef5aeb5601d48e5e46fe275236ac0133180ebf60236e9ff8b31",
+    "app/services/contextual_consumer_eligibility.py": "6ece6f45b52023755cc34b690db0a89807e233b75f94b159977d41ae041a9a24",
+    "app/services/winner_probability/capture_service.py": "1a9f06b380143f0036f7b1d3f6fbfd4b94254992fec95ffb0240abb99e139ba4",
+    "app/services/market_sector_refresh_service.py": "d766ff1523add6b1dbbe80dbe6115be96622a7c3263b96f35da38f46edcea1fa",
+    "app/routers/market_sector_intelligence_routes.py": "5e6a0980c3c3034e59e660c6e76a356e40c9d806c9abc489ecd1c6bf5d705cb7",
+    "alembic/versions/20261022_0093_market_sector_rotation.py": "88e4e27ee4c8a4ae540c99575a35e1b92c4646e71d66200cb76dd9b45b73fd65"
+  }
+}
