@@ -7,6 +7,7 @@ from functools import lru_cache
 
 import pytest
 
+from scripts.qa.t14a_current_review import load_current_inventory_review, source_pin
 from scripts.qa.t14a_mutation_inventory import ROOT, discover
 from scripts.qa.t14a_reviewed_inventory import export_inventory, handler_registry, route_registry
 
@@ -303,6 +304,13 @@ def test_scope_and_transient_review_are_not_filename_suppression(inventory_pair)
         assert entries[path]["business_mutating"]
     assert not entries["app/services/background_worker.py:run_worker"]["business_mutating"]
     assert "scripts/forensics/run153_tbla_readonly_equivalence.py:main" not in entries
+    assert "scripts/qa/ceri_context_116_certification.py:main" not in entries
+    routes = {row["entrypoint"]: row for row in inventory["routes"]}
+    for site in (
+        "app/routers/run_routes.py:ticker_chart_data",
+        "app/routers/ticker_routes.py:workspace_chart_data",
+    ):
+        assert routes[site]["classification"] == "NO_PERSISTED_WRITER_FOUND"
     rows = {row["writer"]: row for row in inventory["source_census"]}
     assert rows["scripts/verify_owpe_pre11_activation.py:main"]["classification"] == (
         "ROLLBACK_ONLY_SQL_PROBE"
@@ -356,7 +364,11 @@ def test_production_adoption_is_source_qualified_and_preserves_foundation_histor
     if caller_adoption.exists():
         adoption = json.loads(caller_adoption.read_text())
     reviewed_sources = set(adoption["sources"]) | set(adoption.get("post_release_sources", {}))
-    assert set(imports) <= reviewed_sources
+    current = load_current_inventory_review()
+    for path in current["adoption_sources"]:
+        assert path in imports
+        assert source_pin(ROOT / path) == current["source_pins"][path]
+    assert set(imports) <= reviewed_sources | current["adoption_sources"].keys()
     assert {
         "app/services/core_mutation_authority.py",
         "app/services/source_mutation_authority.py",
@@ -390,6 +402,41 @@ def test_auxiliary_ownership_review_is_explicit_and_existing():
             and node.name == symbol.rsplit(".", 1)[-1]
             for node in ast.walk(tree)
         ), review.owner
+
+
+def test_current_discovery_reviews_require_matching_sources(tmp_path):
+    from scripts.qa.t14a_current_review import discovery_reviews
+
+    for relative in (
+        "app/services/price_bar_repository.py",
+        "scripts/forensics/run153_tbla_readonly_equivalence.py",
+        "app/serve.py",
+        "scripts/qa/ceri_context_116_certification.py",
+        "app/database_safety.py",
+    ):
+        copy = tmp_path / relative
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_bytes((ROOT / relative).read_bytes())
+
+    fields = "app/services/price_bar_repository.py:project_acquisition_price_rows"
+    historical = "scripts/forensics/run153_tbla_readonly_equivalence.py"
+    clone = "scripts/qa/ceri_context_116_certification.py"
+    non_edge = ("app/serve.py:main", "server.run")
+    before = discovery_reviews(tmp_path)
+    assert fields in before["fields"]
+    assert historical in before["scope"]
+    assert clone in before["scope"]
+    assert non_edge in before["non_edges"]
+
+    for relative in (fields.split(":")[0], historical, non_edge[0].split(":")[0],
+                     "app/database_safety.py"):
+        path = tmp_path / relative
+        path.write_bytes(path.read_bytes() + b"\n# source changed\n")
+    after = discovery_reviews(tmp_path)
+    assert fields not in after["fields"]
+    assert historical not in after["scope"]
+    assert clone not in after["scope"]
+    assert non_edge not in after["non_edges"]
 
 
 def test_source_change_invalidates_review_pin(tmp_path):
@@ -472,6 +519,7 @@ def test_finite_writer_sink_artifact_and_raw_edge_ownership_is_closed(inventory_
         "raw_edges_with_unidentified_sink",
         "raw_edges_with_unidentified_writer_family",
         "raw_edges_with_unidentified_entry_family",
+        "stale_reconciliation_source_reviews",
     ):
         assert not blockers[key], (key, blockers[key])
 

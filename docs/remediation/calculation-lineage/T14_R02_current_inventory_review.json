@@ -1,0 +1,826 @@
+{
+  "review_version": "T14-R02-current-inventory-v1",
+  "basis_commit": "2f54a7b021eb1ae87e74e01f1e6a8d454023c493",
+  "review_scope": "Current writer ownership, discovery reachability and entry-point disposition. The T14D and R01 reviews and their source pins remain historical evidence.",
+  "writer_families": {
+    "WF_T14_R02_SEC_PREPARATION": {
+      "writer_family_id": "WF_T14_R02_SEC_PREPARATION",
+      "owner": "app/services/ceri/sec/preparation_sources.py:retain_prepared_sources",
+      "member_sites": [
+        "app/services/ceri/sec/preparation_sources.py:retain_prepared_sources"
+      ],
+      "tables": [
+        "ceri_source_records",
+        "ceri_ingestion_run_source_records"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "modes": [
+        "MAINTENANCE"
+      ],
+      "status": "DOMAIN_SUPPORTING_STATE",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+      "semantic_review_complete": true,
+      "proof": "Exact scoped preparation extraction inserts restricted PREPARATION_SOURCE rows and membership in the ingestion caller's transaction. The CERI_SOURCE provider_source decorator requires maintenance authority, and the ingestion caller holds the generation lock and checks the signed preparation window. The grant, processor, run, filing and body are part of the stored identity. This separate dataset is excluded from active reads and is distinct from canonical source ingestion.",
+      "verification": [
+        "tests/integration/test_sec_fresh_scope_postgresql.py::test_native_fresh_positive_sources_are_preparation_only_and_bind_frozen_selection"
+      ]
+    },
+    "WF_T14_R02_SEC_SCOPE": {
+      "writer_family_id": "WF_T14_R02_SEC_SCOPE",
+      "owner": "app/services/ceri/sec/scope_evidence.py:_append",
+      "member_sites": [
+        "app/services/ceri/sec/scope_evidence.py:_append"
+      ],
+      "tables": [
+        "ceri_sec_scope_evidence"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "status": "DOMAIN_SUPPORTING_STATE",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+      "semantic_review_complete": true,
+      "proof": "Opening requires the exact running SEC acquisition and frozen ticker scope. Selection and outcome require the locked generation and exact filing membership. _append seals ordinal, owner and payload then adds and flushes without committing. The caller owns the transaction and 0097 blocks updates, deletes and truncation.",
+      "verification": [
+        "tests/integration/test_sec_scope_evidence_postgresql.py::test_generation_lock_interruption_replay_and_append_only"
+      ]
+    },
+    "WF_T14_R02_IB_ADMISSION": {
+      "writer_family_id": "WF_T14_R02_IB_ADMISSION",
+      "owner": "app/services/ib_bar_admission_service.py:seal_bar_admission",
+      "member_sites": [
+        "app/services/ib_bar_admission_service.py:seal_bar_admission"
+      ],
+      "tables": [
+        "ib_bar_admission_receipts"
+      ],
+      "domains": [
+        "PRICE"
+      ],
+      "modes": [
+        "CANONICAL_CALCULATION"
+      ],
+      "status": "DOMAIN_SUPPORTING_STATE",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+      "semantic_review_complete": true,
+      "proof": "Seals the exact admitted bar hashes and gap manifest against locked cache versions and the fetch run's plan, scope and context. The fetch executor encloses cache writes and receipt in one savepoint and owns commit. A replay must match the stored hash. 0095 rejects updates and deletes.",
+      "verification": [
+        "tests/integration/test_ib_bar_admission_receipts_postgresql.py::test_partial_fetch_receipt_union_and_exact_historical_versions",
+        "tests/integration/test_ib_bar_admission_receipts_postgresql.py::test_native_fetch_rolls_back_bars_when_receipt_sealing_fails"
+      ]
+    },
+    "WF_T14_R02_DERIVED_UPLOAD": {
+      "writer_family_id": "WF_T14_R02_DERIVED_UPLOAD",
+      "owner": "app/services/pipeline_partial_results.py:clone_partial_upload",
+      "member_sites": [
+        "app/services/pipeline_partial_results.py:clone_partial_upload",
+        "app/services/pipeline_market_data_recovery.py:_copy_recovery_upload"
+      ],
+      "tables": [
+        "raw_company_rows",
+        "upload_runs"
+      ],
+      "domains": [
+        "RAW"
+      ],
+      "modes": [
+        "BOOTSTRAP"
+      ],
+      "status": "DOMAIN_SUPPORTING_STATE",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS_NO_CHANGE",
+      "semantic_review_complete": true,
+      "proof": "Both paths fence RAW BOOTSTRAP with the exact retained upload-row fingerprint, then copy selected raw rows and a new upload header in the caller's transaction. Full recovery verifies the full frozen population and partial admission verifies the explicit subset. Source rows and scores are preserved, and legacy upload score initialization is a separate writer.",
+      "verification": []
+    }
+  },
+  "sink_reviews": {
+    "app/services/ceri/sec/preparation_sources.py:retain_prepared_sources": {
+      "family_id": "WF_T14_R02_SEC_PREPARATION",
+      "role": "CANONICAL_SEMANTIC_WRITER",
+      "proof": "Exact scoped preparation extraction inserts restricted PREPARATION_SOURCE rows and membership in the ingestion caller's transaction. The CERI_SOURCE provider_source decorator requires maintenance authority, and the ingestion caller holds the generation lock and checks the signed preparation window. The grant, processor, run, filing and body are part of the stored identity. This separate dataset is excluded from active reads and is distinct from canonical source ingestion."
+    },
+    "app/services/ceri/sec/scope_evidence.py:_append": {
+      "family_id": "WF_T14_R02_SEC_SCOPE",
+      "role": "CANONICAL_SEMANTIC_WRITER",
+      "proof": "Opening requires the exact running SEC acquisition and frozen ticker scope. Selection and outcome require the locked generation and exact filing membership. _append seals ordinal, owner and payload then adds and flushes without committing. The caller owns the transaction and 0097 blocks updates, deletes and truncation."
+    },
+    "app/services/ib_bar_admission_service.py:seal_bar_admission": {
+      "family_id": "WF_T14_R02_IB_ADMISSION",
+      "role": "CANONICAL_SEMANTIC_WRITER",
+      "proof": "Seals the exact admitted bar hashes and gap manifest against locked cache versions and the fetch run's plan, scope and context. The fetch executor encloses cache writes and receipt in one savepoint and owns commit. A replay must match the stored hash. 0095 rejects updates and deletes."
+    },
+    "app/services/pipeline_partial_results.py:clone_partial_upload": {
+      "family_id": "WF_T14_R02_DERIVED_UPLOAD",
+      "role": "CANONICAL_SEMANTIC_WRITER",
+      "proof": "Both paths fence RAW BOOTSTRAP with the exact retained upload-row fingerprint, then copy selected raw rows and a new upload header in the caller's transaction. Full recovery verifies the full frozen population and partial admission verifies the explicit subset. Source rows and scores are preserved, and legacy upload score initialization is a separate writer."
+    },
+    "app/services/pipeline_market_data_recovery.py:_copy_recovery_upload": {
+      "family_id": "WF_T14_R02_DERIVED_UPLOAD",
+      "role": "SEMANTIC_WRITER_MEMBER",
+      "proof": "Both paths fence RAW BOOTSTRAP with the exact retained upload-row fingerprint, then copy selected raw rows and a new upload header in the caller's transaction. Full recovery verifies the full frozen population and partial admission verifies the explicit subset. Source rows and scores are preserved, and legacy upload score initialization is a separate writer."
+    },
+    "app/services/pipeline_dependency_service.py:_project_terminal_sec_repair": {
+      "family_id": "WF_PIPELINE_DEPENDENCY_STATE",
+      "role": "SEMANTIC_WRITER_MEMBER",
+      "proof": "Projects a terminal repair job into its exact PipelineDependency and PipelineRun result JSON. The reconciliation caller locks both rows and rejects a superseded child/dependency before projecting, and owns commit. The projection does not write SEC financial data."
+    },
+    "app/services/pipeline_executor.py:_continue_after_sector_snapshot": {
+      "family_id": "WF_PIPELINE_STAGE_STATE",
+      "role": "SEMANTIC_WRITER_MEMBER",
+      "proof": "Uses the existing guarded _pipeline_step context to set terminal-inactive PipelineStep status/message and retains certified CERI IDs on PipelineRun. The orchestration session saves stage progress through lease-guarded checkpoints. Downstream capture and score persistence remain separate families."
+    }
+  },
+  "entry_families": {
+    "EF_T14_R02_WORKER_LOSS": {
+      "entry_family_id": "EF_T14_R02_WORKER_LOSS",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/background_job_service.py:fence_jobs_for_worker",
+        "app/services/background_job_service.py:reconcile_jobs_for_worker_loss"
+      ],
+      "domains": [
+        "PIPELINE",
+        "CURRENT_PROJECTION"
+      ],
+      "writer_families": [
+        "WF_PIPELINE_FENCE_INTERRUPTION",
+        "WF_PIPELINE_CONTROL",
+        "WF_CORE_CURRENT_PROJECTION",
+        "WF_CERI_DISPOSITION"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Fence delegates to worker-loss reconciliation. Recovery authority and exact lost worker/instance identify locked jobs; certification further restricts job claims. Existing terminal projection and interruption families own the effects."
+    },
+    "EF_T14_R02_LEASE_RECOVERY": {
+      "entry_family_id": "EF_T14_R02_LEASE_RECOVERY",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/background_job_service.py:recover_stale_jobs",
+        "app/services/background_job_service.py:recover_abandoned_jobs_for_worker"
+      ],
+      "domains": [
+        "PIPELINE",
+        "CURRENT_PROJECTION"
+      ],
+      "writer_families": [
+        "WF_PIPELINE_FENCE_INTERRUPTION",
+        "WF_PIPELINE_CONTROL",
+        "WF_CORE_CURRENT_PROJECTION",
+        "WF_CERI_DISPOSITION"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Both routes require NORMAL recovery authority, lock only scoped eligible expired lease or abandoned worker jobs, and use _recover_jobs for interruption or terminal projection."
+    },
+    "EF_T14_R02_REPLAY_IDENTITY": {
+      "entry_family_id": "EF_T14_R02_REPLAY_IDENTITY",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/normalization_service.py:CeriNormalizationService.replay_sec_identity"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "writer_families": [
+        "WF_CERI_SOURCE_NORMALIZATION",
+        "WF_CERI_GUIDANCE_ELIGIBILITY",
+        "WF_CERI_SOURCE_IDENTITY",
+        "WF_CERI_INGESTION_MEMBERSHIP"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Requires reviewed identity rejections and an explicit actor, creates the replacement processing run and delegates to existing normalization with retained ingestion ownership."
+    },
+    "EF_T14_R02_REPLAY_IDENTITY_CLI": {
+      "entry_family_id": "EF_T14_R02_REPLAY_IDENTITY_CLI",
+      "kind": "CLI",
+      "entrypoints": [
+        "scripts/replay_sec_identity.py:main"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "writer_families": [
+        "WF_CERI_SOURCE_NORMALIZATION",
+        "WF_CERI_GUIDANCE_ELIGIBILITY",
+        "WF_CERI_SOURCE_IDENTITY",
+        "WF_CERI_INGESTION_MEMBERSHIP"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Explicit __main__ dispatch",
+      "proof": "CLI requires original processing run, ingestion run and actor. SessionLocal.begin owns the replay transaction."
+    },
+    "EF_T14_R02_PREPARED_SOURCE": {
+      "entry_family_id": "EF_T14_R02_PREPARED_SOURCE",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/sec/preparation_sources.py:retain_prepared_sources"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "writer_families": [
+        "WF_T14_R02_SEC_PREPARATION"
+      ],
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Typed maintenance source writer with exact preparation owner and native binding. The caller retains generation and transaction ownership."
+    },
+    "EF_T14_R02_SEC_SCOPE_EVENTS": {
+      "entry_family_id": "EF_T14_R02_SEC_SCOPE_EVENTS",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/sec/scope_evidence.py:open_generation",
+        "app/services/ceri/sec/scope_evidence.py:record_outcome"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "writer_families": [
+        "WF_T14_R02_SEC_SCOPE"
+      ],
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Opening verifies frozen acquisition ownership; outcomes lock the exact generation, verify selected filing and preparation custody, and append a sealed event in the caller transaction."
+    },
+    "EF_T14_R02_SEC_SCOPE_SELECTION": {
+      "entry_family_id": "EF_T14_R02_SEC_SCOPE_SELECTION",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/sec/scope_evidence.py:retain_selection"
+      ],
+      "domains": [
+        "CERI_SOURCE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_T14_R02_SEC_SCOPE",
+        "WF_SCOPE_IDENTITY_FOUNDATION"
+      ],
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Retains one frozen SEC filing set in the existing scope store and appends its generation-linked selection event under the same lock."
+    },
+    "EF_T14_R02_REUSE_SEC_SOURCE": {
+      "entry_family_id": "EF_T14_R02_REUSE_SEC_SOURCE",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/source_record_service.py:CeriSourceRecordService.retain_reused_sources"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "writer_families": [
+        "WF_CERI_INGESTION_MEMBERSHIP"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Rejects missing, preparation-only and quarantined sources before adding the existing ingestion-membership association. It does not create or modify the reused source."
+    },
+    "EF_T14_R02_REPORTING_CURRENCY": {
+      "entry_family_id": "EF_T14_R02_REPORTING_CURRENCY",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/sec/reporting_currency.py:register_statement"
+      ],
+      "domains": [
+        "CERI_SOURCE"
+      ],
+      "writer_families": [
+        "WF_CERI_RAW_SOURCE"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Checks the run, company, exact filing object and issuer identity before projecting a reviewed statement and delegating to the existing restricted source writer."
+    },
+    "EF_T14_R02_PROSPECTIVE_CAPTURE": {
+      "entry_family_id": "EF_T14_R02_PROSPECTIVE_CAPTURE",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ceri/sec/prospective_capture.py:capture_prospective_revenue"
+      ],
+      "domains": [
+        "CERI_SOURCE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_CERI_RAW_SOURCE",
+        "WF_CERI_INGESTION_MEMBERSHIP",
+        "WF_CERI_SOURCE_NORMALIZATION",
+        "WF_CERI_GUIDANCE_ELIGIBILITY",
+        "WF_CERI_SOURCE_IDENTITY",
+        "WF_SCOPE_IDENTITY_FOUNDATION"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Validates the exact pre-authorized scope, fresh session and provider constraints. Durable claim fences replay and the capture transaction retains only scoped source and estimate facts."
+    },
+    "EF_T14_R02_PROSPECTIVE_CLI": {
+      "entry_family_id": "EF_T14_R02_PROSPECTIVE_CLI",
+      "kind": "CLI",
+      "entrypoints": [
+        "scripts/ops/ceri_prospective_revenue.py:main"
+      ],
+      "domains": [
+        "CERI_SOURCE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_CERI_RAW_SOURCE",
+        "WF_CERI_INGESTION_MEMBERSHIP",
+        "WF_CERI_SOURCE_NORMALIZATION",
+        "WF_CERI_GUIDANCE_ELIGIBILITY",
+        "WF_CERI_SOURCE_IDENTITY",
+        "WF_SCOPE_IDENTITY_FOUNDATION"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Explicit __main__ dispatch",
+      "proof": "Explicit inspect/execute CLI dispatch resolves scoped approval/runtime identity and delegates execute to the source capture. Candidate discovery does not grant CLI authorization."
+    },
+    "EF_T14_R02_SEC_PREPARATION_CLI": {
+      "entry_family_id": "EF_T14_R02_SEC_PREPARATION_CLI",
+      "kind": "CLI",
+      "entrypoints": [
+        "scripts/ops/sec_cache_preparation.py:main"
+      ],
+      "domains": [
+        "CERI_SOURCE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_T14_R02_SEC_PREPARATION",
+        "WF_T14_R02_SEC_SCOPE",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_SEC_DOCUMENT_SOURCE",
+        "WF_SEC_INCREMENTAL_IDENTITY"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Explicit __main__ dispatch",
+      "proof": "Inspect is separate from prepare. Prepare requires the bound release and signed approval/custody inputs before invoking ingestion on the isolated preparation dataset."
+    },
+    "EF_T14_R02_IB_RECEIPT": {
+      "entry_family_id": "EF_T14_R02_IB_RECEIPT",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ib_bar_admission_service.py:seal_bar_admission"
+      ],
+      "domains": [
+        "PRICE"
+      ],
+      "writer_families": [
+        "WF_T14_R02_IB_ADMISSION"
+      ],
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Verifies fetch ownership, cache version and gap manifest before appending the exact receipt in the enclosing cache savepoint."
+    },
+    "EF_T14_R02_GAP_REPAIR": {
+      "entry_family_id": "EF_T14_R02_GAP_REPAIR",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/ib_gap_repair_service.py:submit_gap_repair"
+      ],
+      "domains": [
+        "PRICE",
+        "CONFIGURATION",
+        "PIPELINE"
+      ],
+      "writer_families": [
+        "WF_PRICE_INGESTION",
+        "WF_PRICE_SERIES_VERSION",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_T14_R02_IB_ADMISSION"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Rechecks preview fingerprint against the exact retained pipeline/gap scope and submits narrowly scoped acquisition. Cache and admission writers execute on their individual guarded paths."
+    },
+    "EF_T14_R02_GAP_REPAIR_HTTP": {
+      "entry_family_id": "EF_T14_R02_GAP_REPAIR_HTTP",
+      "kind": "HTTP",
+      "entrypoints": [
+        "app/routers/run_routes.py:repair_history_gaps_action"
+      ],
+      "domains": [
+        "PRICE",
+        "CONFIGURATION",
+        "PIPELINE"
+      ],
+      "writer_families": [
+        "WF_PRICE_INGESTION",
+        "WF_PRICE_SERIES_VERSION",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_T14_R02_IB_ADMISSION"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Mounted POST route",
+      "proof": "NORMAL_ONLY POST verifies the upload/pipeline and supplies the explicit manifest fingerprint to submit_gap_repair, with route commit/rollback."
+    },
+    "EF_T14_R02_COPY_PARTIAL_UPLOAD": {
+      "entry_family_id": "EF_T14_R02_COPY_PARTIAL_UPLOAD",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/pipeline_partial_results.py:clone_partial_upload"
+      ],
+      "domains": [
+        "RAW"
+      ],
+      "writer_families": [
+        "WF_T14_R02_DERIVED_UPLOAD"
+      ],
+      "status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "adoption_status": "SUPPORTED_DISTINCT_SEMANTICS",
+      "disposition": "SUPPORTED_DISTINCT_SEMANTICS",
+      "semantic_review_complete": true,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Validates the explicit subset against retained rows and fences the exact RAW bootstrap before creating a derived upload."
+    },
+    "EF_T14_R02_RECOVERY_ADMISSION": {
+      "entry_family_id": "EF_T14_R02_RECOVERY_ADMISSION",
+      "kind": "SERVICE_PUBLIC",
+      "entrypoints": [
+        "app/services/pipeline_market_data_recovery.py:start_market_data_recovery"
+      ],
+      "domains": [
+        "RAW",
+        "PIPELINE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_T14_R02_DERIVED_UPLOAD",
+        "WF_PIPELINE_CONTROL",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_PIPELINE_STAGE_STATE"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Addressable service function",
+      "proof": "Locks and checks the blocked source, coalesces existing recovery, verifies every requested ticker and delegates fresh admission to start_pipeline under current policy."
+    },
+    "EF_T14_R02_RECOVERY_HTTP": {
+      "entry_family_id": "EF_T14_R02_RECOVERY_HTTP",
+      "kind": "HTTP",
+      "entrypoints": [
+        "app/routers/run_routes.py:start_market_data_recovery_action"
+      ],
+      "domains": [
+        "RAW",
+        "PIPELINE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_T14_R02_DERIVED_UPLOAD",
+        "WF_PIPELINE_CONTROL",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_PIPELINE_STAGE_STATE"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Mounted POST route",
+      "proof": "NORMAL_ONLY POST verifies exact upload and pipeline, delegates full recovery and commits or rolls back the admission transaction."
+    },
+    "EF_T14_R02_PARTIAL_HTTP": {
+      "entry_family_id": "EF_T14_R02_PARTIAL_HTTP",
+      "kind": "HTTP",
+      "entrypoints": [
+        "app/routers/run_routes.py:start_partial_pipeline_action"
+      ],
+      "domains": [
+        "RAW",
+        "PIPELINE",
+        "CONFIGURATION"
+      ],
+      "writer_families": [
+        "WF_T14_R02_DERIVED_UPLOAD",
+        "WF_PIPELINE_CONTROL",
+        "WF_SCOPE_IDENTITY_FOUNDATION",
+        "WF_PIPELINE_STAGE_STATE"
+      ],
+      "status": "SEMANTIC_ADOPTION_PENDING",
+      "adoption_status": "T14D_ADOPTION",
+      "disposition": "T14D",
+      "semantic_review_complete": false,
+      "discovery_status": "DISCOVERED",
+      "reachability": "Mounted POST route",
+      "proof": "NORMAL_ONLY POST verifies exact owner, passes explicit exclusions to start_pipeline and commits or rolls back admission. Retained checkpoint and original score projections stay separate."
+    }
+  },
+  "field_reviews": {
+    "app/services/price_bar_repository.py:project_acquisition_price_rows": {
+      "targets": [
+        "row._ib_bar_admission"
+      ],
+      "proof": "Only attaches receipt metadata to the returned PriceBar; _ib_bar_admission is an unmapped Python attribute. Existing SELECT and hash checks remain in the call graph."
+    },
+    "app/services/price_bar_repository.py:_price_bar_visibility_boundary": {
+      "targets": [
+        "row._ib_bar_admission"
+      ],
+      "proof": "The visible-version lookup attaches or clears unmapped Python metadata. It does not change a mapped PriceBar column or write a receipt."
+    },
+    "app/services/pipeline_market_data_recovery.py:start_market_data_recovery": {
+      "targets": [
+        "existing._coalesced"
+      ],
+      "proof": "Returning an existing PipelineRun adds only an unmapped coalescing marker. The fresh-admission branch still reaches its real upload and pipeline writers."
+    },
+    "app/services/technical_score_service.py:unavailable_source_technical_score": {
+      "targets": [
+        "score.technical_confidence",
+        "score.warning_flags_json",
+        "score.missing_data_json",
+        "score.debug_json",
+        "score.v4_debug_json"
+      ],
+      "proof": "unavailable_technical_score constructs an unattached TechnicalScore. The builder has no session and returns the value. The separate finalizer's add/flush sites remain in the graph."
+    }
+  },
+  "writer_models": {
+    "app/services/pipeline_executor.py:_continue_after_sector_snapshot": [
+      "PipelineRun",
+      "PipelineStep"
+    ]
+  },
+  "scope_reviews": {
+    "scripts/forensics/run153_tbla_readonly_equivalence.py": {
+      "classification": "ARCHIVED",
+      "proof": "An unconditional module-level SystemExit runs before main can be declared. The retained body additionally explicitly begins a REPEATABLE READ, READ ONLY transaction and rolls back. Its delegated price metadata enrichment changed no mapped fields.",
+      "dependencies": []
+    },
+    "scripts/qa/ceri_context_116_certification.py": {
+      "classification": "TEST_ONLY",
+      "proof": "The PipelineRun reassignment and downstream writes use the explicitly named clone QA database. assert_disposable_database rejects the active/source database before migration, session opens and mutations. Engine construction is lazy. Keep the source-census write sites visible.",
+      "dependencies": [
+        "app/database_safety.py"
+      ]
+    }
+  },
+  "non_edge_reviews": [
+    {
+      "call": "server.run",
+      "callers": [
+        "app/serve.py:main"
+      ],
+      "proof": "The local server is constructed as uvicorn.Server or None. This member dispatch starts the ASGI loop, not an application run() writer."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/background_worker.py:PreClaimInfrastructureError.__init__",
+        "app/services/certification_runtime.py:CertificationRuntimeViolation.__init__",
+        "app/services/certification_session_discovery.py:CertificationSessionDiscoveryError.__init__",
+        "app/services/ib_data_fetcher.py:IBHistoricalRequestError.__init__",
+        "app/services/pipeline_prerequisites.py:PipelineBlockedError.__init__",
+        "app/services/pipeline_service.py:PipelineCancellationContended.__init__",
+        "app/services/pre_enqueue_operational_gate.py:PreEnqueueOperationalGateError.__init__",
+        "app/services/runtime_mutation_authority.py:RuntimeMutationAuthorityError.__init__"
+      ],
+      "proof": "The declared base is built-in RuntimeError. Constructor initializes exception state, not any same-name repository constructor."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/combined_ranking_identity.py:CalculationIdentityAdoptionError.__init__",
+        "app/services/decision_handoff_contract.py:RequiredHandoffArtifactError.__init__",
+        "app/services/entrypoint_authority.py:EntryPointAuthorityError.__init__",
+        "app/services/market_sector_refresh_service.py:SectorRefreshRejected.__init__",
+        "app/services/transition_preflight_plan_service.py:TransitionPreflightError.__init__"
+      ],
+      "proof": "The declared base is built-in ValueError. Constructor initializes exception state."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/background_worker.py:JobDeferred.__init__",
+        "app/services/pipeline_executor.py:PipelineContinuationSuppressed.__init__"
+      ],
+      "proof": "The declared base is built-in Exception, with no repository dispatch."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/contextual_consumer_eligibility.py:FundamentalAdmissionEvidenceContractError.__init__",
+        "app/services/historical_read_service.py:HistoricalReadError.__init__"
+      ],
+      "proof": "The imported EvidenceUnavailableError extends LookupError without overriding the constructor.",
+      "dependencies": [
+        "app/services/core_calculation_evidence.py"
+      ]
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/ib_data_fetcher.py:IBHistoricalTimeoutError.__init__"
+      ],
+      "proof": "The declared base is built-in TimeoutError."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/market_calculation_context_service.py:CeriContextIntegrityError.__init__"
+      ],
+      "proof": "The local PipelineCalculationContextError is a ValueError subclass without a constructor override."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/configuration_source_values.py:SourcedConfigurationValues.__init__",
+        "app/services/core_mutation_authority.py:_SectorResidentRecords.__init__"
+      ],
+      "proof": "The declared bases are dict and collections.OrderedDict respectively. Initialization fills in-memory values."
+    },
+    {
+      "call": "super().__init__",
+      "callers": [
+        "app/services/core_settings_provenance.py:TracedCoreSettingsSource.__init__",
+        "app/settings.py:Settings.__init__"
+      ],
+      "proof": "PydanticBaseSettingsSource and BaseSettings are imported from pydantic_settings. These dispatches initialize settings sources and values."
+    },
+    {
+      "call": "deadline.cancel",
+      "callers": [
+        "scripts/ops/ceri_prospective_revenue.py:main"
+      ],
+      "proof": "deadline is the threading.Timer created in this function; cancel stops the timeout callback."
+    },
+    {
+      "call": "connection.request",
+      "callers": [
+        "scripts/ops/sec_fresh_custody.py:_download"
+      ],
+      "proof": "connection is http.client.HTTPSConnection; this is its HTTPS GET, not an app request() persistence method."
+    },
+    {
+      "call": "output.write",
+      "callers": [
+        "scripts/production_runtime_certification.py:_release_action"
+      ],
+      "proof": "output is the opened GITHUB_OUTPUT text stream, and writes only the workflow output line."
+    },
+    {
+      "call": "getattr(playwright, name).launch",
+      "callers": [
+        "scripts/qa/evidence_reuse.py:environment"
+      ],
+      "proof": "playwright comes from sync_playwright's context manager. The declared browser name selects a Playwright BrowserType to inspect the executable version."
+    },
+    {
+      "call": "subprocess.run",
+      "callers": [
+        "scripts/qa/ceri_historical_fixture_closure.py:main",
+        "scripts/qa/ceri_validation_environment.py:prepare",
+        "scripts/qa/ceri_validation_environment.py:run_tests",
+        "scripts/qa/check_certification_registry.py:ci_comparison_baseline",
+        "scripts/qa/evidence_reuse.py:_download",
+        "scripts/qa/evidence_reuse.py:_ensure_original_commit",
+        "scripts/qa/evidence_reuse.py:check_reuse",
+        "scripts/qa/evidence_reuse.py:try_previous_run",
+        "scripts/qa/qualify_pipeline61_handoff.py:main",
+        "scripts/qa/qualify_pipeline_scheduler.py:main",
+        "scripts/qa/release_evidence.py:_retain_integration_runtime"
+      ],
+      "proof": "Each exact caller resolves subprocess to the Python stdlib module. External process execution remains visible as a candidate but does not dispatch in-process to a same-name application run() method. This review gives no authority to execute the external commands."
+    }
+  ],
+  "adoption_sources": {
+    "app/services/ceri/sec/preparation_sources.py": "The current provider_source decorator explicitly selects CERI_SOURCE MAINTENANCE. The separately pinned preparation-only sink retains exact governed source evidence, without extending the T14D historical certificate."
+  },
+  "source_pins": {
+    "alembic/versions/20261110_0095_ib_bar_admission_receipts.py": "f0fbd88174b5ae4da37a5ee0c91a11c94de91b203570342a760a5facb0fe0f39",
+    "alembic/versions/20261123_0097_sec_scope_evidence.py": "deec88658ddf1c746f0f14070e77b5c1c0b875d6a4a88d53fe731e7683f66c8f",
+    "app/database_safety.py": "dd836ca1097b733127164022cb21005d7c4422b11b2c6447c725ea54c7828ba7",
+    "app/models/ceri_tables.py": "e550752badf575c0b052666bc3e3d470330ddb4db07e04624e086aee98d42b33",
+    "app/models/tables.py": "c1759c89cd2c6f0552faa56c3f914c9801603febb4af47a7fe3f424d4fa118a0",
+    "app/routers/run_routes.py": "5b21d1684c63d70c36c3e0616fa98a6807eba973e41e51ac99d75d8b51ad5182",
+    "app/serve.py": "44aa81dfe4ae76eacdaaccab63010b8c83b14066d42c65c3e7be74fffc113528",
+    "app/services/background_job_service.py": "b6c481f241558402dba1a4634aea5533f5e2ccc9bb445b4bb95e814eff939f23",
+    "app/services/background_worker.py": "d01a2b72f8947ad2b4e15e513be5e25543860ecb79ab24905e4ef929955e5a7a",
+    "app/services/ceri/normalization_service.py": "bbafc9b4fb06aadfbd7692f602e7d58a77186d70e45c061063a19fba9c6b2c62",
+    "app/services/ceri/preparation_visibility.py": "9cbe15210b7284fcc202d9ab46687e596a0327f6d1322f42a6630edb6e06336c",
+    "app/services/ceri/sec/incremental_ingestion.py": "acd012ef14e6019628003e9e8e4713e00247ad2baeabf35366ab526f6f56014f",
+    "app/services/ceri/sec/preparation_sources.py": "25b291d4393bdfe34ee96e6e75e4f24246e3e6165250260dd3e914c17b0710ad",
+    "app/services/ceri/sec/prospective_capture.py": "afdb7d4d525643a0730bbd9c5841a5b134b5d1f1dd0525dad6883dec1a9edef4",
+    "app/services/ceri/sec/reporting_currency.py": "f7d52630b718e8d166f034601bda4aa3eba2956ee864eb94a5c2528c8770bc47",
+    "app/services/ceri/sec/scope_evidence.py": "cc48a479995ca4ffacd82efbcc360777cbe8f097c20f958127d88146b5862f3b",
+    "app/services/ceri/source_record_service.py": "60845c180a92d54d8f55841f6a8d5de775a745b09d39add809f0d0779eb08451",
+    "app/services/certification_runtime.py": "f9b199fb85994a71dd05ddf634ee411c22432dd316b289f566470bf752d77121",
+    "app/services/certification_session_discovery.py": "8049549a5b735f5c50e7627eda11553e0627fd8980f65aac8c42c0492e688c68",
+    "app/services/combined_ranking_identity.py": "1576ca9358937b9ddbdce2671cd2996e1ba6be3a8d2cd8d5a1934c6ed098bbc5",
+    "app/services/configuration_source_values.py": "073ba6e6958b6e167028aff5becc229e1e0dc80316cd3c77d9e07a3b6759da6e",
+    "app/services/contextual_consumer_eligibility.py": "7ba1065761a6ae9b6b3130e410e23f40958f2cfae221abef3915fb0598196ad1",
+    "app/services/core_calculation_evidence.py": "cca43cb92df1048ecaef3ee91db3549d85f83153de3b47f49e27c8a4dcda6abf",
+    "app/services/core_mutation_authority.py": "34d3a0bfbce40ed544dcf086d13f2c829012dc24c5578960a33439228767d4b5",
+    "app/services/core_settings_provenance.py": "56accdb924a293115faff1fe4ad2afa6e4ae67ac983a7248c4dacbf2f7b783db",
+    "app/services/decision_handoff_contract.py": "679f3e1db555bb537beb2c8e73c855648a8bcce71f321e79895096f0a3c1e1f2",
+    "app/services/domain_mutation.py": "246995e2bd1345fb061e528c92ceebfbb78cba01aa31eb4c9b43c35707f9b44c",
+    "app/services/entrypoint_authority.py": "165307dacac85fce70a4739a652b7ec6bd49e9db91e093da9c54c4c81ff49178",
+    "app/services/historical_read_service.py": "2b3c723bdb40c877eac6bc66418bdbfeeecc59c30a4b1dabaf3f23b2afb97a3c",
+    "app/services/ib_bar_admission_service.py": "f959e296f43299d875ecbb80c64e97a8f5d564058cc665cfbfdd2ce702e6796d",
+    "app/services/ib_data_fetcher.py": "5bf1af2045743e39806ffeae1ed1bc029596056ecac10f8f3400383d2be466c3",
+    "app/services/ib_fetch_executor.py": "9f458385b5365a58e3df074ead74d8fb5fffc35b2f82a5ed40d6e82513983f13",
+    "app/services/ib_gap_repair_service.py": "5a427e3d562b9200007f7eda244cdf742ea2983c74d284c23d2047034004a38a",
+    "app/services/market_calculation_context_service.py": "14248000e622fb75cd405ee1ec07c6e9b7cb0d3637e3b3e301767e380125ab11",
+    "app/services/market_sector_refresh_service.py": "5f84b0a312ac2c4e840d3a52bf01609e200aa61fa79298b8eef11babb50ae90a",
+    "app/services/pipeline_dependency_service.py": "1bfbcc547b4921d1902191b72e7bbf9ee8213e601cdff6a8864c6e9ed63325f3",
+    "app/services/pipeline_executor.py": "f7b46dd45ee3950df506e853f0fd3753e43e13513ea1c3e386bfaac08f7d907f",
+    "app/services/pipeline_market_data_recovery.py": "8b89ef1689f9817e99a636d8ac008607b74bf87d2b0cfa09599deaabdf8b07bf",
+    "app/services/pipeline_partial_results.py": "22b5394a5ea3f8b19a930e741119ef01f8127d0dc7592e905f59ba833803618c",
+    "app/services/pipeline_prerequisites.py": "b469fdcd67de85ccf9849996f0ed9a0df40618013bbc54ab0d0242bbad5a2425",
+    "app/services/pipeline_service.py": "ad7375c6a4f2732f967d555434d561ee90c252c5eb66291ed37dc8985757528b",
+    "app/services/pre_enqueue_operational_gate.py": "1aaffcc41c5c9330630c561cf963b08b75ca893d139f914c06f1a4a269ec460f",
+    "app/services/price_bar_repository.py": "f91e799daf3bec9a128dc99adef7e119103fceca86760a68090a83ffc024ca1c",
+    "app/services/runtime_mutation_authority.py": "5a1796a8ff2a9c9d044c252d25e9696c72c68cc18517b964fa2366f1d545518a",
+    "app/services/source_mutation_authority.py": "c0231903668667c3972ece03e6ac14c87193ecfb741d90e8bf4718e2c1adca8d",
+    "app/services/technical_score_service.py": "57a420ae95bc12b6e9b15e973b6b3ad79e7a4ec608a32522ae517dec408eda7f",
+    "app/services/transition_preflight_plan_service.py": "56c72d259e5788321852075cc105e420ce3f0f99d51212eae192aabb1c041741",
+    "app/settings.py": "b530794f4614de37336d7b6d466347b5de6595fb29e561ff2a087edc889e1b16",
+    "scripts/forensics/run153_tbla_readonly_equivalence.py": "894b05887c9680c14de9710e19d689e944b5548cbf78a25d0485daaf9670eeae",
+    "scripts/ops/ceri_prospective_revenue.py": "6e1c4f871733304191d5c2f598b601f93ff3c92b05837a10053a6dc78346b3f9",
+    "scripts/ops/sec_cache_preparation.py": "7eda9e088be4db8dbd3c61e2234b087c4f4faf7a1e46b98a06e73db12a48dea5",
+    "scripts/ops/sec_fresh_custody.py": "cf9cd6251954fa37ea213006737f2aca29f8b47a2fcbde29e2a66e7de2ebcce6",
+    "scripts/production_runtime_certification.py": "73098ceb78b4ef7690e8cf39d7dd4f059c014dad008689927ca429b1a53f7378",
+    "scripts/qa/ceri_context_116_certification.py": "d104830c206e8084f75c8398576b14e6484891fa96b260f7903ca10019b26320",
+    "scripts/qa/ceri_historical_fixture_closure.py": "816d33ae63f54472118ad1a4fde77b48b5cd526fb1b8e98d9a079affd90a23c9",
+    "scripts/qa/ceri_validation_environment.py": "05a30fd4e4b610265b502808c9d1e3a2d1bfbf9d3540df3231179a64c7b0953c",
+    "scripts/qa/check_certification_registry.py": "827a17d3218a2b062fe2e7ee015cd864b0888d7b09f26cc1eefc08f637e61275",
+    "scripts/qa/evidence_reuse.py": "9e8a0fb0b4e3325e7192b151cbcedf9fb9f378967324e093b0e7ab9784933c77",
+    "scripts/qa/qualify_pipeline61_handoff.py": "a4e25bdaafcab3cb4d363e988678f2914e079ef28d62edd3cfa2918d9a0a6f6e",
+    "scripts/qa/qualify_pipeline_scheduler.py": "3dac3fefb98005f1458d6323438ea5fceb6537cc53fa8ef75477a48a8b874c0c",
+    "scripts/qa/release_evidence.py": "5f0701e4ab8c933823f18e099625613ce22376c1aaa4fbfc47e92775b09acc53",
+    "scripts/replay_sec_identity.py": "54db6856e6efb7e9f855800982ea1df87ae10c6ddda0b7a6e9b835bd1308a117"
+  }
+}

@@ -15,6 +15,7 @@ import re
 import textwrap
 from collections import Counter, defaultdict, deque
 
+from scripts.qa.t14a_current_review import discovery_reviews
 from scripts.qa.t14a_mutation_inventory import ROOT, discover, scoped_nodes
 from scripts.qa.t14a_semantic_review import (
     AUTHORITY_FIELDS,
@@ -480,7 +481,8 @@ def route_registry():
     )
 
 
-def graph(discovery, root=ROOT):
+def graph(discovery, root=ROOT, *, current_non_edges=None):
+    non_edges = {**NON_EDGE_REVIEWS, **(current_non_edges or {})}
     functions = {f["id"]: f for f in discovery["functions"]}
     imports, defaults, constants = {}, {}, {}
     declared_returns, module_types, bases = {}, {}, {}
@@ -895,7 +897,7 @@ def graph(discovery, root=ROOT):
                 options = same_package or methods.get(parts[-1], [])
                 if options:
                     row = {"caller": key, "call": call, "candidates": sorted(options)}
-                    review = NON_EDGE_REVIEWS.get((key, call))
+                    review = non_edges.get((key, call))
                     if review:
                         row["review_status"] = "FALSE_POSITIVE"
                         row["review_proof"] = review
@@ -956,6 +958,7 @@ def semantic_mode(f):
 
 
 def build_inventory(root=ROOT):
+    current = discovery_reviews(root)
     discovery = discover(root)
     models = discovery["models"]
     functions = {f["id"]: f for f in discovery["functions"]}
@@ -964,11 +967,29 @@ def build_inventory(root=ROOT):
         if proof:
             f["scope"] = "TEST_ONLY"
             f["scope_proof"] = proof
-    edges, unresolved, handlers, sources = graph(discovery, root)
+        if f["path"] in current["scope"]:
+            reviewed_scope = current["scope"][f["path"]]
+            f["scope"] = reviewed_scope["classification"]
+            f["scope_proof"] = reviewed_scope["proof"]
+    edges, unresolved, handlers, sources = graph(
+        discovery, root, current_non_edges=current["non_edges"]
+    )
     writers, source_census, unknown = {}, [], []
     for key, f in functions.items():
         direct_sql = sql_tables(f, models)
-        mapped = set(OVERRIDES.get(key, f["write_models"]))
+        mapped = set(current["models"].get(key, OVERRIDES.get(key, f["write_models"])))
+        fields = current["fields"].get(key)
+        field_sites = f["field_sites"]
+        if fields:
+            # A line remains a candidate if any assignment on it lacks review.
+            targets = defaultdict(set)
+            for site in f["attribute_sites"]:
+                targets[site["line"]].add(site["target"])
+            reviewed_targets = set(fields["targets"])
+            field_sites = [
+                line for line in field_sites
+                if not targets[line] or targets[line] - reviewed_targets
+            ]
         tables = {models[m] for m in mapped} | direct_sql
         # Generic persistence delegated by this semantic method is also a writer.
         delegates = any(
@@ -976,10 +997,11 @@ def build_inventory(root=ROOT):
         )
         material = bool(
             f["orm_sites"]
-            or f["field_sites"]
+            or field_sites
             or direct_sql
             or (delegates and f["created_models"])
             or key in OVERRIDES
+            or key in current["models"]
         )
         scope = f["scope"]
         if not material and not (
@@ -990,7 +1012,7 @@ def build_inventory(root=ROOT):
         if scope != "PRODUCTION":
             classification = scope
         elif key in TRANSIENT or (
-            f["field_sites"]
+            field_sites
             and not f["orm_sites"]
             and not direct_sql
             and f["created_models"]
@@ -1030,6 +1052,8 @@ def build_inventory(root=ROOT):
             "scope_proof": f.get("scope_proof", "production callable unless proven isolated"),
             "mode_proof": "NAME_CANDIDATE_REQUIRES_SEMANTIC_REVIEW",
         }
+        if fields:
+            row["field_review"] = fields
         source_census.append(row)
         if key == "scripts/verify_owpe_pre11_activation.py:main":
             row["classification"] = "ROLLBACK_ONLY_SQL_PROBE"
@@ -1037,6 +1061,7 @@ def build_inventory(root=ROOT):
         if material and row["classification"] not in {
             "TRANSIENT_BUILDER",
             "TEST_ONLY",
+            "ARCHIVED",
             "MIGRATION_ONLY",
             "ROLLBACK_ONLY_SQL_PROBE",
         }:
